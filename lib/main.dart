@@ -14,19 +14,22 @@ class MainApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        backgroundColor: const Color(0xFFE8E8E8),
-        body: const Center(
-          child: IconButtonGrid(),
-        ),
+      home: const Scaffold(
+        backgroundColor: Color(0xFFE8E8E8),
+        body: IconButtonGrid(),
       ),
     );
   }
 }
 
-class IconButtonGrid extends StatelessWidget {
+class IconButtonGrid extends StatefulWidget {
   const IconButtonGrid({super.key});
 
+  @override
+  State<IconButtonGrid> createState() => _IconButtonGridState();
+}
+
+class _IconButtonGridState extends State<IconButtonGrid> {
   static const List<IconData> _icons = [
     Icons.group_outlined,
     Icons.chat_bubble_outline,
@@ -46,31 +49,200 @@ class IconButtonGrid extends StatelessWidget {
     Icons.lock_outline,
   ];
 
+  double _lightCol = 2;
+  double _lightRow = 2;
+  double _minShadow = 0;
+  double _maxShadow = 36;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 4,
-          mainAxisSpacing: 20,
-          crossAxisSpacing: 20,
-        ),
-        itemCount: _icons.length,
-        itemBuilder: (context, index) {
-          return _CircleIconButton(icon: _icons[index]);
-        },
+    final maxDist = math.sqrt(
+      math.pow(3 - _lightCol, 2) + math.pow(3 - _lightRow, 2),
+    );
+
+    return SafeArea(
+      child: Column(
+        children: [
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate:
+                      const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 20,
+                    crossAxisSpacing: 20,
+                  ),
+                  itemCount: _icons.length,
+                  itemBuilder: (context, index) {
+                    final row = index ~/ 4;
+                    final col = index % 4;
+
+                    final dx = col - _lightCol;
+                    final dy = row - _lightRow;
+                    final dist = math.sqrt(dx * dx + dy * dy);
+                    final angle = math.atan2(dy, dx);
+
+                    final normalizedDist =
+                        maxDist > 0 ? dist / maxDist : 0.0;
+                    final shadowLength = (_minShadow +
+                            (_maxShadow - _minShadow) * normalizedDist)
+                        .round();
+
+                    final highlightOffset = Offset(
+                      -math.cos(angle) * 3,
+                      -math.sin(angle) * 3,
+                    );
+
+                    return _CircleIconButton(
+                      icon: _icons[index],
+                      shadowLength: shadowLength,
+                      shadowAngle: angle,
+                      highlightOffset: highlightOffset,
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+          _buildSliders(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSliders() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE0E0E0),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            offset: const Offset(0, -2),
+            blurRadius: 8,
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _SliderRow(
+            label: 'Light X',
+            value: _lightCol,
+            min: -10,
+            max: 10,
+            onChanged: (v) => setState(() => _lightCol = v),
+          ),
+          _SliderRow(
+            label: 'Light Y',
+            value: _lightRow,
+            min: -10,
+            max: 10,
+            onChanged: (v) => setState(() => _lightRow = v),
+          ),
+          _SliderRow(
+            label: 'Min Shadow',
+            value: _minShadow,
+            min: 0,
+            max: 20,
+            onChanged: (v) => setState(() => _minShadow = v),
+          ),
+          _SliderRow(
+            label: 'Max Shadow',
+            value: _maxShadow,
+            min: 20,
+            max: 50,
+            onChanged: (v) => setState(() => _maxShadow = v),
+          ),
+        ],
       ),
     );
   }
 }
 
+class _SliderRow extends StatelessWidget {
+  const _SliderRow({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 90,
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF5A6070),
+            ),
+          ),
+        ),
+        Expanded(
+          child: SliderTheme(
+            data: SliderThemeData(
+              activeTrackColor: const Color(0xFF5A6070),
+              inactiveTrackColor: const Color(0xFFCCCCCC),
+              thumbColor: const Color(0xFFF0F0F0),
+              overlayColor: const Color(0xFF5A6070).withValues(alpha: 0.1),
+              trackHeight: 3,
+              thumbShape:
+                  const RoundSliderThumbShape(enabledThumbRadius: 7),
+            ),
+            child: Slider(
+              value: value,
+              min: min,
+              max: max,
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 40,
+          child: Text(
+            value.round().toString(),
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF5A6070),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _CircleIconButton extends StatefulWidget {
-  const _CircleIconButton({required this.icon});
+  const _CircleIconButton({
+    required this.icon,
+    required this.shadowLength,
+    required this.shadowAngle,
+    required this.highlightOffset,
+  });
 
   final IconData icon;
+  final int shadowLength;
+  final double shadowAngle;
+  final Offset highlightOffset;
 
   @override
   State<_CircleIconButton> createState() => _CircleIconButtonState();
@@ -80,9 +252,6 @@ class _CircleIconButtonState extends State<_CircleIconButton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _animation;
-
-  static const _shadowLength = 24;
-
 
   @override
   void initState() {
@@ -127,13 +296,15 @@ class _CircleIconButtonState extends State<_CircleIconButton>
         animation: _animation,
         builder: (context, child) {
           final t = _animation.value;
-          final currentShadowLength = (_shadowLength * (1 - t)).round();
+          final currentShadowLength =
+              (widget.shadowLength * (1 - t)).round();
           final currentHighlightBlur = 8.0 * (1 - t);
-          final currentHighlightOffset = Offset(-3 * (1 - t), -3 * (1 - t));
+          final currentHighlightOffset = widget.highlightOffset * (1 - t);
 
           return CustomPaint(
             painter: LongShadowCirclePainter(
               shadowLength: currentShadowLength,
+              shadowAngle: widget.shadowAngle,
               highlightBlur: currentHighlightBlur,
               highlightOffset: currentHighlightOffset,
             ),
@@ -171,22 +342,11 @@ class LongShadowCirclePainter extends CustomPainter {
     this.highlightColor = Colors.white,
   });
 
-  /// How far the long shadow extends (in logical pixels).
   final int shadowLength;
-
-  /// Direction of the shadow in radians (0 = right, π/4 ≈ 0.785 = bottom-right).
   final double shadowAngle;
-
-  /// Peak opacity of the shadow at its nearest point.
   final double shadowOpacity;
-
-  /// Offset for the white highlight glow (top-left looks best).
   final Offset highlightOffset;
-
-  /// Blur radius for the white highlight.
   final double highlightBlur;
-
-  /// Color of the highlight glow.
   final Color highlightColor;
 
   @override
@@ -196,7 +356,6 @@ class LongShadowCirclePainter extends CustomPainter {
     final dx = math.cos(shadowAngle);
     final dy = math.sin(shadowAngle);
 
-    // Long shadow — stacked circles, fading out
     for (int i = shadowLength; i > 0; i--) {
       final t = 1 - i / shadowLength;
       final paint = Paint()
@@ -208,7 +367,6 @@ class LongShadowCirclePainter extends CustomPainter {
       );
     }
 
-    // White highlight glow
     if (highlightBlur > 0) {
       final highlightPaint = Paint()
         ..color = highlightColor
