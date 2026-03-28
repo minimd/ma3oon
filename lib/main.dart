@@ -71,32 +71,44 @@ class _CircleIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: const Color(0xFFF0F0F0),
-        boxShadow: [
-          // Main long shadow (bottom-right)
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            offset: const Offset(6, 6),
-            blurRadius: 12,
+    return CustomPaint(
+      painter: _LongShadowPainter(),
+      child: Container(
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          color: Color(0xFFF0F0F0),
+        ),
+        child: Center(
+          child: Icon(
+            icon,
+            size: 28,
+            color: const Color(0xFF5A6070),
           ),
-          // Subtle inner highlight (top-left)
-          const BoxShadow(
-            color: Colors.white,
-            offset: Offset(-3, -3),
-            blurRadius: 8,
-          ),
-        ],
-      ),
-      child: Center(
-        child: Icon(
-          icon,
-          size: 28,
-          color: const Color(0xFF5A6070),
         ),
       ),
     );
   }
+}
+
+class _LongShadowPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2;
+    final shadowLength = 40;
+
+    // Draw stacked circles from far to near to create the long shadow
+    for (int i = shadowLength; i > 0; i--) {
+      final opacity = 0.06 * (1 - i / shadowLength);
+      final paint = Paint()..color = Colors.black.withValues(alpha: opacity);
+      canvas.drawCircle(
+        center + Offset(i.toDouble(), i.toDouble()),
+        radius,
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
